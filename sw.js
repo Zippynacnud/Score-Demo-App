@@ -1,6 +1,6 @@
 /* Run or Card service worker: caches the app so it works offline.
    When you upload a new index.html, bump CACHE (v1 -> v2) so players get the update. */
-const CACHE = 'run-or-card-v1';
+const CACHE = 'run-or-card-v2';
 const FILES = [
   './',
   'index.html',

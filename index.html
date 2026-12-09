@@ -218,10 +218,6 @@
   /* square main settings menu: ? sits in the bottom padding (top+bottom padding = 2x side padding keeps it square) */
   .spanel.smain { width: min(72vw, 300px); aspect-ratio: 1; padding: 16px 22px 28px; gap: 0; border-radius: 26px; }
   .spanel.smain .mystery { position: absolute; left: 0; right: 0; bottom: 3px; margin: 0 auto; width: 22px; height: 22px; font-size: 12px; }
-  .spanel.smain .fsbtn { position: absolute; right: 12px; bottom: 3px; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: #9aa1ad; display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: .6; transition: opacity .15s, transform .1s; }
-  .spanel.smain .fsbtn:hover { opacity: 1; }
-  .spanel.smain .fsbtn:active { transform: scale(.9); }
-  .spanel.smain .fsbtn:focus-visible { outline: 3px solid var(--blue); opacity: 1; }
   .spanel.enter { animation: panelin .22s cubic-bezier(.2, 1.2, .4, 1); }
   @keyframes panelin { from { opacity: 0; transform: translate(-50%, -46%) scale(.92); } to { opacity: 1; transform: translate(-50%, -50%); } }
   #settings.away .spanel, #settings.away .backdrop { opacity: 0; }
@@ -261,7 +257,16 @@
   .mystery:focus-visible { outline: 3px solid var(--blue); opacity: 1; }
 
   .tiles { grid-template-columns: repeat(2, 1fr); }   /* 2x2 (4 tiles while the language tile is hidden) */
+  .rc-toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); transform: translate(-50%, 12px); z-index: 99999; max-width: 86vw; padding: 12px 18px; border-radius: 16px; background: rgba(30,34,44,0.94); color: #fff; font: 600 15px/1.3 Poppins, system-ui, sans-serif; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+  .rc-toast.top { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 22px); transform: translate(-50%, -12px) rotate(180deg); }
+  .rc-toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .rc-toast.top.show { transform: translate(-50%, 0) rotate(180deg); }
+  .spanel.smain:has(.tile.fs) { aspect-ratio: auto; }   /* the full screen tile makes the menu taller than square */
+  .tiles .tile.fs { grid-column: 1 / -1; aspect-ratio: auto; min-height: 64px; color: #1f9fe0; background: #e6f5ff; border-color: var(--blue); }
+  .tiles .tile.fs .fslabel { font-size: 16px; font-weight: 700; }
+  html.dark .tiles .tile.fs { background: rgba(56,182,255,0.16); }
   .tiles .tile { aspect-ratio: 1; min-height: 0; }   /* square tiles */
+  .tiles .tile.fs { aspect-ratio: auto; min-height: 64px; }
   .tiles .tile:nth-child(5):last-child { grid-column: 1 / -1; aspect-ratio: auto; min-height: 76px; }   /* if the language tile is ever shown: 5th tile spans the full row */
   .shead { display: flex; justify-content: space-between; align-items: center; margin: -4px -4px -6px; }
   .shead .sclose { margin: 0; }
@@ -1769,15 +1774,11 @@
   /* ---------- Full screen (hidden where the browser doesn't allow it, e.g. iPhone Safari or an iframe without allowfullscreen) ---------- */
   var fsRoot = document.documentElement;
   function fsSupported() {
-    var installed = (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone;
+    if (fsActive()) return true;   // already full screen from the button: keep the exit option visible
+    var installed = (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone;   // installed app is already full screen
     return !installed && (document.fullscreenEnabled || document.webkitFullscreenEnabled) && (fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen);
   }
   function fsActive() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
-  function fsButton() {
-    if (!fsSupported()) return '';
-    var on = fsActive();
-    return '<button class="fsbtn" data-act="fullscreen" aria-label="' + (on ? 'Exit full screen' : 'Full screen') + '">' + (on ? ICON.fsExit(14) : ICON.fsEnter(14)) + '</button>';
-  }
   function toggleFullscreen() {
     try {
       if (fsActive()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
@@ -1820,7 +1821,8 @@
         tile('mod', 'mods', t.modifiers, null, ICON.sliders(26) + (nOn ? '<span class="pcount">' + nOn + '</span>' : '')) +
         tile('ply' + (bump ? ' bump' : ''), 'players', t[['onePlayer', 'twoPlayers', 'threePlayers', 'fourPlayers'][config.players % 4]], null, (one ? ICON.user(26) : ICON.users(26)) + '<span class="pcount">' + config.players + '</span>') +
         (LANGS.length > 1 ? tile('lng', 'langs', t.changeLanguage, null, flag(config.language, 30, 20)) : '') +
-        '</div><button class="mystery" data-act="mystery" aria-label="' + t.enterCode + '">?</button>' + fsButton();
+        (fsSupported() ? tile('fs' + (fsActive() ? ' on' : ''), 'fullscreen', fsActive() ? 'Exit full screen' : 'Full screen', fsActive(), (fsActive() ? ICON.fsExit(26) : ICON.fsEnter(26)) + '<span class="fslabel">' + (fsActive() ? 'Exit full screen' : 'Full screen') + '</span>') : '') +
+        '</div><button class="mystery" data-act="mystery" aria-label="' + t.enterCode + '">?</button>';
     }
     settingsEl.innerHTML = '<div class="backdrop" data-act="close"></div>' +
       '<div class="spanel' + (settingsView === 'main' ? ' smain' : '') + (enter ? ' enter' : '') + '" role="dialog" aria-modal="true" aria-label="' + t.settings + '">' + body + '</div>';
@@ -2107,6 +2109,43 @@
   });
   dividerEl.addEventListener('keyup', cancelHold);
   dividerEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  /* ================= Start full screen + press back twice to exit ================= */
+  var toastEls = [0, 1].map(function (i) {
+    var d = document.createElement('div');
+    d.className = 'rc-toast' + (i ? ' top' : ''); d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
+    d.textContent = 'Back needs 2 presses to exit \u2013 press back again to leave';
+    document.body.appendChild(d); return d;
+  });
+  var toastTimer = null, backArmed = false, backLeaving = false, backReady = false;
+  function showBackToast() {
+    toastEls[0].classList.add('show');
+    if (config.players > 1) toastEls[1].classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { backArmed = false; toastEls.forEach(function (e) { e.classList.remove('show'); }); }, 2500);
+    backArmed = true;
+  }
+  function setupBackGuard() {   // browsers ignore history entries added before the first tap, so this waits for it
+    if (backReady) return; backReady = true;
+    try {
+      history.replaceState({ rcBase: 1 }, '');
+      history.pushState({ rcGuard: 1 }, '');
+    } catch (e) { return; }
+    window.addEventListener('popstate', function (e) {
+      if (backLeaving || !(e.state && e.state.rcBase)) return;
+      if (menuOpen) { closeSettings(); history.pushState({ rcGuard: 1 }, ''); return; }   // back closes an open menu first
+      if (hornOpen) { closeHorn(); history.pushState({ rcGuard: 1 }, ''); return; }
+      if (backArmed) { backLeaving = true; history.back(); return; }   // second press: really leave
+      showBackToast();
+      history.pushState({ rcGuard: 1 }, '');
+    });
+  }
+  function onFirstGesture() {
+    ['pointerup', 'keydown'].forEach(function (ev) { window.removeEventListener(ev, onFirstGesture, true); });
+    if (fsSupported() && !fsActive()) toggleFullscreen();   // browsers only allow full screen from a tap
+    setupBackGuard();
+  }
+  ['pointerup', 'keydown'].forEach(function (ev) { window.addEventListener(ev, onFirstGesture, true); });
 
   /* ================= Offline / install support ================= */
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
